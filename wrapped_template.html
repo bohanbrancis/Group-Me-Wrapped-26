@@ -1,0 +1,454 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>GroupMe Wrapped</title>
+<style>
+:root{
+  --poster: Impact, Haettenschweiler, "Franklin Gothic Heavy", "Arial Narrow Bold", "Helvetica Neue", sans-serif;
+  --voice: Georgia, "Iowan Old Style", "Times New Roman", serif;
+  --chat: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --hud: #fff;
+  color-scheme: light dark;
+}
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{height:100%;background:#000;overflow:hidden}
+body{-webkit-font-smoothing:antialiased;user-select:none;-webkit-user-select:none}
+body.idle,body.idle *{cursor:none}
+#deck{position:fixed;inset:0}
+
+/* ---------- slide shell ---------- */
+.slide{position:absolute;inset:0;background:var(--bg);color:var(--fg);display:flex;align-items:center;overflow:hidden;
+  visibility:hidden;opacity:0;transition:opacity .3s ease,visibility 0s linear .3s;
+  padding:env(safe-area-inset-top,0px) env(safe-area-inset-right,0px) env(safe-area-inset-bottom,0px) env(safe-area-inset-left,0px)}
+.slide.active{visibility:visible;opacity:1;transition:opacity .3s ease}
+.dots{position:absolute;top:-14vmin;right:-14vmin;width:66vmin;height:66vmin;pointer-events:none;
+  background-image:radial-gradient(circle,var(--ac) 33%,transparent 35%);background-size:2.2vmin 2.2vmin;
+  -webkit-mask-image:radial-gradient(circle at 68% 32%,#000 18%,transparent 66%);mask-image:radial-gradient(circle at 68% 32%,#000 18%,transparent 66%)}
+.inner{position:relative;z-index:2;width:min(88vw,1320px);margin:0 auto;padding:7vh 0 10vh}
+
+/* ---------- type ---------- */
+.lede{font-family:var(--voice);font-style:italic;font-size:clamp(1.1rem,2.7vw,2.3rem);line-height:1.2;max-width:38ch}
+.name{font-family:var(--poster);font-weight:900;font-synthesis:none;text-transform:uppercase;font-size:min(15vw,24vh);line-height:.86;
+  letter-spacing:.005em;margin:.14em 0 .12em;overflow-wrap:normal;word-break:normal;transform-origin:left center}
+.name.mid{font-size:min(10.5vw,17vh)}
+.name.sm{font-size:min(7vw,11vh)}
+.has-sticker .name{max-width:calc(100% - min(30vmin,320px))}
+.roast{font-family:var(--voice);font-size:clamp(1.05rem,2.35vw,2rem);line-height:1.35;max-width:44ch}
+.quote{font-family:var(--voice);font-size:clamp(.95rem,1.8vw,1.5rem);line-height:1.35;max-width:52ch;margin-top:1.1em;opacity:.85}
+.quote q{font-style:italic}
+.outline{color:transparent;-webkit-text-stroke:max(2px,.022em) var(--fg)}
+
+/* ---------- starburst sticker ---------- */
+.sticker{position:absolute;right:0;top:4vh;width:min(30vmin,320px);aspect-ratio:1;display:grid;place-items:center;
+  text-align:center;color:var(--st);transform:rotate(-8deg);z-index:3}
+.sticker svg{position:absolute;inset:0;width:100%;height:100%;fill:var(--ac)}
+.sticker div{position:relative;padding:0 14%}
+.sticker .sv{display:block;font-family:var(--poster);font-weight:900;font-synthesis:none;font-size:min(8.4vmin,92px);line-height:.92}
+.sticker .sl{display:block;font-family:var(--voice);font-style:italic;font-size:min(2.6vmin,26px);margin-top:.25em;line-height:1.1}
+
+/* ---------- the one reveal sequence every slide uses ---------- */
+.slide.active .a1{animation:fade .45s ease .1s both}
+.slide.active .a2{animation:slam .5s cubic-bezier(.2,1.5,.4,1) .4s both}
+.slide.active .a3{animation:pop .5s cubic-bezier(.2,1.7,.4,1) .85s both}
+.slide.active .a4{animation:fade .6s ease 1.5s both}
+.slide.active .a5{animation:fade .6s ease 2.2s both}
+@keyframes fade{from{opacity:0;transform:translateY(.5em)}to{opacity:1;transform:none}}
+@keyframes slam{from{opacity:0;transform:scale(1.3) rotate(-2deg)}to{opacity:1;transform:none}}
+@keyframes pop{from{opacity:0;transform:scale(.3) rotate(-40deg)}to{opacity:1;transform:rotate(-8deg)}}
+
+/* ---------- hours chart ---------- */
+.bars{display:flex;align-items:flex-end;gap:.45%;height:30vh;margin-top:3vh}
+.bars span{flex:1;height:calc(var(--h)*100%);min-height:2px;background:var(--fg);opacity:.28;transform-origin:bottom}
+.bars span.pk{opacity:1}
+.slide.active .bars span{animation:grow .8s cubic-bezier(.2,.9,.2,1) both;animation-delay:calc(.9s + var(--i)*30ms)}
+@keyframes grow{from{transform:scaleY(0)}to{transform:none}}
+.ticks{display:flex;justify-content:space-between;font-family:var(--voice);font-style:italic;font-size:clamp(.8rem,1.4vw,1.2rem);margin-top:.6em}
+
+/* ---------- ranked rows (leaderboard) ---------- */
+.lb{list-style:none;margin-top:3vh}
+.lb li{display:grid;grid-template-columns:2.2ch minmax(0,1.1fr) 1fr 7ch;align-items:center;gap:2vw;
+  font-family:var(--poster);font-weight:900;font-synthesis:none;font-size:min(5.6vw,8.2vh);line-height:1.15;text-transform:uppercase}
+.lb .rk{opacity:.5}
+.lb .nm{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.lb .tr{height:.42em;background:color-mix(in srgb,var(--fg) 18%,transparent)}
+.lb .tr b{display:block;height:100%;width:calc(var(--w)*100%);background:var(--fg);transform-origin:left}
+.lb .ct{text-align:right}
+.slide.active .lb li{animation:fade .45s ease both}
+.slide.active .lb b{animation:growx .8s cubic-bezier(.2,.9,.2,1) both}
+@keyframes growx{from{transform:scaleX(0)}to{transform:none}}
+
+/* ---------- leader rows (recap, signature words) ---------- */
+.card{list-style:none;columns:2;column-gap:5vw;margin-top:3vh}
+.card li{break-inside:avoid;display:flex;align-items:baseline;gap:.6em;padding:.28em 0;font-size:clamp(.9rem,2.1vw,1.8rem)}
+.card .k{font-family:var(--voice);font-style:italic;white-space:nowrap}
+.card .lead{flex:1;border-bottom:.12em dotted currentColor;opacity:.45;transform:translateY(-.25em)}
+.card .v{font-family:var(--poster);font-weight:900;font-synthesis:none;text-transform:uppercase;font-size:1.25em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:60%}
+.card.one{columns:1;max-width:60ch}
+
+/* ---------- word wall ---------- */
+.wall{display:flex;flex-wrap:wrap;align-items:baseline;gap:.1em .45em;margin-top:2.5vh;font-family:var(--poster);font-weight:900;font-synthesis:none;text-transform:uppercase;line-height:.95}
+.wall sup{font-family:var(--voice);font-style:italic;text-transform:none;font-size:.28em;vertical-align:super;opacity:.7;margin-left:.1em}
+
+/* ---------- chat bubble ---------- */
+.who{font-family:var(--poster);font-weight:900;font-synthesis:none;text-transform:uppercase;font-size:min(5vw,8vh);line-height:1;margin-top:3vh}
+.who small{font-family:var(--voice);font-style:italic;text-transform:none;font-size:.45em;margin-left:.6em;opacity:.8}
+.bubble{margin-top:1.6vh;background:var(--fg);color:var(--bg);font-family:var(--chat);font-weight:650;line-height:1.25;
+  padding:.7em .95em;border-radius:1.1em 1.1em 1.1em .25em;width:fit-content;max-width:min(64vw,1000px);overflow-wrap:anywhere}
+.bubble.l{font-size:min(4.6vw,7.4vh)} .bubble.m{font-size:min(3vw,4.8vh)} .bubble.s{font-size:min(2.1vw,3.4vh)}
+.bubble img{display:block;max-height:38vh;max-width:100%;border-radius:.6em;margin-top:.5em}
+.bubble img:first-child{margin-top:0}
+.bubble.redact{font-family:var(--voice);font-style:italic;font-weight:400}
+
+/* ---------- flatline ---------- */
+.ecg{display:block;width:100%;height:auto;max-height:16vh;margin:2vh 0}
+.ecg path{fill:none;stroke:var(--ac);stroke-width:3;stroke-linejoin:round;stroke-dasharray:100;stroke-dashoffset:100}
+.slide.active .ecg path{animation:trace 2.8s linear .5s forwards}
+@keyframes trace{to{stroke-dashoffset:0}}
+
+/* ---------- tale of the tape ---------- */
+.tape{width:100%;border-collapse:collapse;margin-top:2.5vh;font-size:clamp(.9rem,2.1vw,1.9rem)}
+.tape td{padding:.32em .4em;border-bottom:1px solid color-mix(in srgb,var(--fg) 25%,transparent)}
+.tape .lab{font-family:var(--voice);font-style:italic;text-align:center;width:36%}
+.tape .val{font-family:var(--poster);font-weight:900;font-synthesis:none;font-size:1.4em}
+.tape .val:first-child{text-align:right}
+.tape .val span{padding:0 .3em}
+.tape .win span{background:var(--fg);color:var(--bg)}
+.tape thead td{font-family:var(--poster);text-transform:uppercase;font-size:1.25em;border-bottom-width:3px}
+.tape thead td:first-child{text-align:right}
+
+/* ---------- HUD ---------- */
+#bar{position:fixed;left:0;top:0;height:5px;background:var(--hud);z-index:10;transition:width .3s ease;margin-top:env(safe-area-inset-top,0px)}
+#foot{position:fixed;left:0;right:0;bottom:0;display:flex;justify-content:space-between;padding:0 3vw calc(2.2vh + env(safe-area-inset-bottom,0px));
+  font-family:var(--voice);font-style:italic;font-size:clamp(.8rem,1.3vw,1.1rem);color:var(--hud);opacity:.75;z-index:10;pointer-events:none}
+.hint{margin-top:5vh;font-family:var(--voice);font-style:italic;font-size:clamp(.85rem,1.4vw,1.15rem);opacity:.7}
+
+@media (max-aspect-ratio:1/1){
+  .has-sticker .name{max-width:100%}
+  .sticker{position:relative;top:auto;right:auto;margin:1vh 0 2vh auto;width:min(42vw,240px)}
+  .card{columns:1}
+  .lb li{grid-template-columns:2ch minmax(0,1fr) 6ch}
+  .lb .tr{display:none}
+}
+@media (prefers-reduced-motion:reduce){
+  .slide.active .a1,.slide.active .a2,.slide.active .a3,.slide.active .a4,.slide.active .a5,
+  .slide.active .bars span,.slide.active .lb li,.slide.active .lb b{animation:none}
+  .slide.active .ecg path{animation:none;stroke-dashoffset:0}
+}
+</style>
+</head>
+<body>
+<div id="bar"></div>
+<div id="deck"></div>
+<div id="foot"><span id="chip"></span><span id="pos"></span></div>
+
+<script>
+const D = /*__WRAPPED_DATA__*/null;
+
+/* =====================================================================
+   THE WRITERS' ROOM. Every joke lives here. Edit freely.
+   Anything wrapped in esc() came from the chat; leave that in place.
+   ===================================================================== */
+const pick = a => a[Math.floor(Math.random() * a.length)];
+const COPY = {
+  coverSub: `Starring the brothers who should have been studying.`,
+  disclaimer: `The following contains content that would make risk management, your mother, and God himself weep. Advisors, alumni, and anyone’s girlfriend: this is your exit.`,
+  intro: c => pick([
+    `${n(c.total)} messages. ${c.per_day} a day. Not one of you has a job.`,
+    `${n(c.total)} messages. Collectively, the most work this chapter did all year.`]),
+  hours: h => h >= 22 || h < 4 ? `Nothing good has ever been typed at this hour, and you typed all of it.`
+    : h < 12 ? `Morning people. Disgusting. Who raised you.`
+    : h < 17 ? `Prime class hours. Your parents are paying for this.`
+    : `Pregame hours. Shocking absolutely no one.`,
+  busiest: b => `${esc(b.top_name)} alone sent ${n(b.top_count)} of them. Nobody remembers why. Everybody remembers why.`,
+  leaderboard: `The five loudest men alive, ranked by sheer volume.`,
+  yapper: a => pick([
+    `${n(a.msgs)} messages, about ${a.per_day} a day. Somebody take this man’s phone and give it back in May.`,
+    `${n(a.msgs)} messages. Has this man ever attended a class? Has he ever experienced silence?`]),
+  ratio: a => `${a.ratio} likes per message. Doesn’t say much, but when he does the chat goes feral. The rest of you are writing filler.`,
+  void: a => `${a.pct}% of his messages got zero likes. ${n(a.zero)} messages screamed into the abyss, and the abyss left him on read.`,
+  simp: a => `Handed out ${n(a.given)} likes. Easily the most action this man got all year.`,
+  ghost: a => `${n(a.msgs)} messages all year. ${n(a.given)} likes. Reads everything, says nothing. Either a fed or a serial killer, and the jury’s still out.`,
+  self: a => `Liked his own messages ${n(a.count)} times. The GroupMe equivalent of jerking off in the mirror. While making eye contact.`,
+  night: a => `${n(a.count)} messages sent between 1 and 5am. Nothing good happens after 2am, and this man live-tweeted all of it.`,
+  meme: a => `${n(a.count)} images and GIFs. Hasn’t had an original thought since orientation.`,
+  wanted: a => `Got @’d ${n(a.count)} times. Either the most beloved man in the chapter, or he owes everyone money.`,
+  ride: a => `${esc(a.fan)} liked ${esc(a.idol)}’s messages ${n(a.count)} times. That’s not brotherhood, that’s a situationship. Not in the chapter room, please.`,
+  necro: a => pick([
+    `Brought a dead chat back to life ${n(a.count)} times. Somebody check his basement.`,
+    `Revived the chat from the dead ${n(a.count)} times. Nobody asked. Nobody has ever asked.`]),
+  dead: d => `${d.days} days of silence. No one came to the funeral. No one sent flowers.`,
+  novelist: a => `${a.avg} words per message. It’s a group chat, not a manifesto. Is it a manifesto? Should we be worried?`,
+  caveman: a => `${a.avg} characters per message. Communicates exclusively in grunts, “lmao,” and “W.”`,
+  words: `The words this chapter stands for, apparently. The founders would be so proud.`,
+  signature: `The word each of you cannot stop saying.`,
+  mia: m => `${n(m.count)} members sent zero messages and liked zero messages all year. Has anyone seen them since rush? Somebody do a welfare check.`,
+  redacted: `[Redacted for legal reasons. Ask him in person.]`,
+  showdown: (w, l) => w ? `${esc(w)} is the more unhinged chat. ${esc(l)}, step it up or get absorbed.` : `Dead even. Like everyone’s GPA.`,
+  outro: `Same time next year, assuming risk management never sees this.`,
+  outroSmall: `Delete this file before anyone’s parents find it.`,
+};
+const LEDES = {
+  yapper: `The Yapper award goes to…`,
+  ratio: `Ratio King, best likes per message in the chat…`,
+  void: `The Screaming Into the Void award goes to…`,
+  simp: `Biggest Simp, for most likes handed out…`,
+  ghost: `The Fed award, for elite-level lurking…`,
+  self: `Hall of Shame. Most self-likes…`,
+  night: `The 3am Demon award goes to…`,
+  meme: `Meme Lord, most images and GIFs…`,
+  wanted: `Most Wanted, the most @’d man in the chat…`,
+  ride: `Get a Room, for the most devoted fan in the chat…`,
+  necro: `The Necromancer, for reviving a dead chat…`,
+  novelist: `The Novelist, longest messages…`,
+  caveman: `The Caveman, shortest messages…`,
+};
+const UNITS = {yapper:'messages', ratio:'likes per message', void:'percent got zero likes', simp:'likes given', ghost:'likes, few words',
+  self:'self-likes', night:'msgs, 1–5am', meme:'images & GIFs', wanted:'@’s', ride:'likes', necro:'revivals',
+  novelist:'words per message', caveman:'characters per message'};
+const VALUE = {yapper:a=>a.msgs, ratio:a=>a.ratio, void:a=>a.pct, simp:a=>a.given, ghost:a=>a.given, self:a=>a.count,
+  night:a=>a.count, meme:a=>a.count, wanted:a=>a.count, ride:a=>a.count, necro:a=>a.count, novelist:a=>a.avg, caveman:a=>a.avg};
+const RECAP = {yapper:'The Yapper', ratio:'Ratio King', void:'Into the Void', simp:'Biggest Simp', ghost:'The Fed', self:'Self-Liker',
+  night:'3am Demon', meme:'Meme Lord', wanted:'Most Wanted', ride:'Get a Room', necro:'Necromancer', novelist:'The Novelist', caveman:'The Caveman'};
+// Slide order for each chat. Delete or reorder names here to cut the show down.
+const AWARD_ORDER = ['yapper','ratio','void','simp','ghost','self','night','meme','wanted','ride','necro','novelist','caveman'];
+
+/* ===================================================================== */
+
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const n = x => Number(x).toLocaleString('en-US');
+const fmtNum = (x, d) => Number(x).toLocaleString('en-US', {minimumFractionDigits: d, maximumFractionDigits: d});
+const decs = x => (String(x).split('.')[1] || '').length;
+
+const PAL = [
+  {bg:'#E0201B', fg:'#FFFFFF', ac:'#FFE600', st:'#000000'}, // solo cup red
+  {bg:'#FFE600', fg:'#000000', ac:'#E0201B', st:'#FFFFFF'}, // rush flyer yellow
+  {bg:'#1440C8', fg:'#FFFFFF', ac:'#FFE600', st:'#000000'}, // cheap beer blue
+  {bg:'#FF4FA3', fg:'#000000', ac:'#FFFFFF', st:'#000000'}, // mixer pink
+  {bg:'#0F6B3A', fg:'#FFFFFF', ac:'#FF4FA3', st:'#000000'}, // pool table green
+  {bg:'#FFFFFF', fg:'#000000', ac:'#1440C8', st:'#FFFFFF'}, // printer paper
+  {bg:'#000000', fg:'#FFE600', ac:'#E0201B', st:'#FFFFFF'}, // ink
+];
+const MOURNING = {bg:'#000000', fg:'#FFFFFF', ac:'#E0201B', st:'#FFFFFF'};
+
+const STAR = (() => {
+  const p = [];
+  for (let i = 0; i < 36; i++) { const r = i % 2 ? 41 : 50, a = Math.PI * 2 * i / 36; p.push(`${(r*Math.cos(a)).toFixed(2)},${(r*Math.sin(a)).toFixed(2)}`); }
+  return `<svg viewBox="-50 -50 100 100" aria-hidden="true"><polygon points="${p.join(' ')}"/></svg>`;
+})();
+
+const slides = [];
+let palI = 0;
+function add(html, {pal, chip = '', sticker = false} = {}) {
+  slides.push({html, pal: pal || PAL[palI++ % PAL.length], chip, sticker});
+}
+const sticker = (v, unit) => v == null ? '' :
+  `<div class="sticker a3">${STAR}<div><span class="sv count" data-to="${v}" data-dec="${decs(v)}">${fmtNum(v, decs(v))}</span><span class="sl">${unit}</span></div></div>`;
+
+function posterSlide({lede, name, size = '', value, unit, roast, extra = '', chip, pal}) {
+  add(`<div class="dots"></div><div class="inner">
+      ${sticker(value, unit)}
+      <p class="lede a1">${lede}</p>
+      <h2 class="name fit ${size} a2">${name}</h2>
+      ${roast ? `<p class="roast a4">${roast}</p>` : ''}
+      ${extra}
+    </div>`, {chip, pal, sticker: value != null});
+}
+
+/* ---------- build the show ---------- */
+const chats = D.chats;
+posterSlide({lede: `${esc(D.title)}, presents`, name: `Wrapped<br><span class="outline">${D.year}</span>`,
+  roast: `Featuring ${chats.map(c => esc(c.label)).join(' and ')}. ${COPY.coverSub}`,
+  extra: `<p class="hint a5">Press → or click to advance. F for full screen.</p>`});
+posterSlide({lede: `A word before we begin.`, name: `Viewer discretion advised`, size: 'mid', roast: COPY.disclaimer, pal: MOURNING});
+
+chats.forEach((c, ci) => {
+  const chip = c.label, A = c.awards;
+  posterSlide({lede: chats.length > 1 ? `Chat ${ci + 1} of ${chats.length}` : `The chat`, name: esc(c.label),
+    value: c.total, unit: 'messages', roast: COPY.intro(c), chip});
+
+  const max = Math.max(...c.hours);
+  add(`<div class="dots"></div><div class="inner">
+      <p class="lede a1">The chat is most alive at…</p>
+      <h2 class="name mid a2">${c.peak_label}</h2>
+      <p class="roast a4">${COPY.hours(c.peak_hour)}</p>
+      <div class="bars">${c.hours.map((v, i) => `<span class="${i === c.peak_hour ? 'pk' : ''}" style="--h:${(v / max).toFixed(3)};--i:${i}"></span>`).join('')}</div>
+      <div class="ticks"><span>midnight</span><span>6am</span><span>noon</span><span>6pm</span><span>11pm</span></div>
+    </div>`, {chip});
+
+  posterSlide({lede: `The day the chat lost its mind…`, name: esc(c.busiest.date), size: 'mid',
+    value: c.busiest.count, unit: 'messages in one day', roast: COPY.busiest(c.busiest), chip});
+
+  const top = c.leaderboard[0]?.msgs || 1, L = c.leaderboard.length;
+  add(`<div class="dots"></div><div class="inner">
+      <p class="lede a1">${COPY.leaderboard}</p>
+      <ol class="lb">${c.leaderboard.map((r, i) => {
+        const d = (0.6 + (L - 1 - i) * 0.45).toFixed(2) + 's';
+        return `<li style="animation-delay:${d}"><span class="rk">${i + 1}</span><span class="nm">${esc(r.name)}</span>
+          <span class="tr"><b style="--w:${(r.msgs / top).toFixed(3)};animation-delay:${d}"></b></span><span class="ct">${n(r.msgs)}</span></li>`;
+      }).join('')}</ol>
+    </div>`, {chip});
+
+  AWARD_ORDER.forEach(key => {
+    const a = A[key];
+    if (!a) return;
+    const who = key === 'ride' ? `${esc(a.fan)} <span class="outline">♥</span> ${esc(a.idol)}` : esc(a.name);
+    let extra = '';
+    if (key === 'night' && a.latest) {
+      extra = `<p class="quote a5">Latest offense: ${a.latest.time} on ${a.latest.date}${a.latest.text ? `, <q>${esc(a.latest.text)}</q>` : ''}</p>`;
+    }
+    posterSlide({lede: LEDES[key], name: who, size: key === 'ride' ? 'mid' : '', value: VALUE[key](a), unit: UNITS[key],
+      roast: COPY[key](a), extra, chip});
+  });
+
+  if (c.dead) {
+    add(`<div class="inner">
+        <p class="lede a1">Time of death…</p>
+        <h2 class="name mid a2">${esc(c.dead.start)}</h2>
+        <svg class="ecg" viewBox="0 0 1200 120" preserveAspectRatio="xMinYMid meet" aria-hidden="true">
+          <path pathLength="100" d="M0 60 H140 L164 60 L184 18 L208 104 L228 60 H300 L324 60 L344 26 L368 96 L388 60 H1200"/></svg>
+        <p class="roast a4">${COPY.dead(c.dead)}</p>
+        <p class="quote a5">Until ${esc(c.dead.broken_by)} broke the silence on ${esc(c.dead.end)}${c.dead.text ? ` with <q>${esc(c.dead.text)}</q>` : ''}.</p>
+      </div>`, {chip, pal: MOURNING});
+  }
+
+  if (c.top_words.length) {
+    const tw = c.top_words, mx = tw[0].count;
+    add(`<div class="dots"></div><div class="inner">
+        <p class="lede a1">Words of the year</p>
+        <div class="wall a2">${tw.map(w => `<span style="font-size:${(3.4 + 9 * Math.sqrt(w.count / mx)).toFixed(1)}vmin">${esc(w.word)}<sup>${n(w.count)}</sup></span>`).join('')}</div>
+        <p class="roast a4" style="margin-top:3vh">${COPY.words}</p>
+      </div>`, {chip});
+  }
+
+  if (c.signature.length) {
+    add(`<div class="dots"></div><div class="inner">
+        <p class="lede a1">${COPY.signature}</p>
+        <ul class="card a2">${c.signature.map(s => `<li><span class="v">${esc(s.name)}</span><span class="lead"></span><span class="k">“${esc(s.word)}”</span></li>`).join('')}</ul>
+      </div>`, {chip});
+  }
+
+  if (c.mia) {
+    posterSlide({lede: `Missing in action…`, name: `${c.mia.count} ghost${c.mia.count === 1 ? '' : 's'}`, size: 'mid',
+      roast: COPY.mia(c.mia), extra: `<p class="quote a5">Last seen: ${c.mia.names.map(esc).join(', ')}${c.mia.count > c.mia.names.length ? ', and others' : ''}.</p>`, chip});
+  }
+
+  [...c.top_messages].reverse().forEach((m, ri) => {
+    const rank = c.top_messages.length - ri;
+    const len = (m.text || '').length;
+    const size = m.image && !len ? 'm' : len < 70 ? 'l' : len < 170 ? 'm' : 's';
+    const body = m.hidden ? `<div class="bubble redact m">${COPY.redacted}</div>`
+      : `<div class="bubble ${size}">${m.text ? esc(m.text) : ''}${m.image ? `<img src="${esc(m.image)}" alt="" onerror="this.remove()">` : ''}${!m.text && !m.image ? '<i>[attachment]</i>' : ''}</div>`;
+    add(`<div class="dots"></div><div class="inner">
+        ${sticker(m.likes, 'likes')}
+        <p class="lede a1">${rank === 1 ? 'And the most liked message of the year…' : `Number ${rank} most liked message of the year`}</p>
+        <div class="a2"><div class="who">${esc(m.name)}<small>${esc(m.date)}</small></div>${body}</div>
+      </div>`, {chip, sticker: true});
+  });
+
+  const rows = AWARD_ORDER.filter(k => A[k]).map(k =>
+    `<li><span class="k">${RECAP[k]}</span><span class="lead"></span><span class="v">${k === 'ride' ? `${esc(A[k].fan)} & ${esc(A[k].idol)}` : esc(A[k].name)}</span></li>`).join('');
+  add(`<div class="dots"></div><div class="inner">
+      <p class="lede a1">The ${esc(c.label)} awards, for the record</p>
+      <ul class="card a2">${rows}</ul>
+    </div>`, {chip});
+});
+
+if (chats.length > 1) {
+  const metrics = [
+    ['Messages', c => c.total, true], ['Messages per day', c => c.per_day, true],
+    ['Likes per message', c => c.likes_per_msg, true], ['Sent between 1 and 5am', c => c.night_total, true],
+    ['Self-likes', c => c.self_total, true], ['Images & GIFs', c => c.media_total, true],
+    ['Longest flatline, days', c => c.dead ? c.dead.days : 0, false],
+  ];
+  const wins = chats.map(() => 0);
+  const body = metrics.map(([label, f, counts]) => {
+    const vals = chats.map(f), best = Math.max(...vals);
+    if (counts && vals.filter(v => v === best).length === 1) wins[vals.indexOf(best)]++;
+    const cell = (v) => `<td class="val ${v === best ? 'win' : ''}"><span>${fmtNum(v, decs(v))}</span></td>`;
+    return chats.length === 2
+      ? `<tr>${cell(vals[0])}<td class="lab">${label}</td>${cell(vals[1])}</tr>`
+      : `<tr><td class="lab">${label}</td>${vals.map(cell).join('')}</tr>`;
+  }).join('');
+  const head = chats.length === 2
+    ? `<tr><td>${esc(chats[0].label)}</td><td></td><td>${esc(chats[1].label)}</td></tr>`
+    : `<tr><td></td>${chats.map(c => `<td>${esc(c.label)}</td>`).join('')}</tr>`;
+  const top = Math.max(...wins), tied = wins.filter(w => w === top).length > 1;
+  const w = tied ? null : chats[wins.indexOf(top)].label;
+  const loser = tied ? null : chats[wins.indexOf(Math.min(...wins))].label;
+  add(`<div class="dots"></div><div class="inner">
+      <p class="lede a1">Tale of the tape</p>
+      <table class="tape a2"><thead>${head}</thead><tbody>${body}</tbody></table>
+      <p class="roast a4" style="margin-top:3vh">${COPY.showdown(w, loser)}</p>
+    </div>`);
+}
+
+posterSlide({lede: COPY.outroSmall, name: `That’s a wrap`, roast: COPY.outro, pal: PAL[0]});
+
+/* ---------- render + presenter controls ---------- */
+const deck = document.getElementById('deck');
+deck.innerHTML = slides.map(s =>
+  `<section class="slide${s.sticker ? ' has-sticker' : ''}" style="--bg:${s.pal.bg};--fg:${s.pal.fg};--ac:${s.pal.ac};--st:${s.pal.st}">${s.html}</section>`).join('');
+const els = [...deck.children];
+const bar = document.getElementById('bar'), chipEl = document.getElementById('chip'), posEl = document.getElementById('pos');
+const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+function fit(el) {
+  el.querySelectorAll('.fit').forEach(t => {
+    t.style.fontSize = '';
+    let s = parseFloat(getComputedStyle(t).fontSize), guard = 0;
+    while (t.scrollWidth > t.clientWidth + 1 && s > 14 && guard++ < 60) { s *= 0.93; t.style.fontSize = s + 'px'; }
+  });
+}
+function countUp(el) {
+  clearTimeout(el._t); cancelAnimationFrame(el._r);
+  const to = +el.dataset.to, d = +el.dataset.dec || 0;
+  if (still) { el.textContent = fmtNum(to, d); return; }
+  el.textContent = fmtNum(0, d);
+  el._t = setTimeout(() => {
+    const t0 = performance.now();
+    const step = t => { const p = Math.min(1, (t - t0) / 1300); el.textContent = fmtNum(to * (1 - Math.pow(1 - p, 4)), d); if (p < 1) el._r = requestAnimationFrame(step); };
+    el._r = requestAnimationFrame(step);
+  }, 950);
+}
+let cur = 0;
+function show(i) {
+  i = Math.max(0, Math.min(els.length - 1, i));
+  els[cur].classList.remove('active');
+  cur = i;
+  const el = els[cur], s = slides[cur];
+  fit(el);
+  void el.offsetWidth;
+  el.classList.add('active');
+  el.querySelectorAll('.count').forEach(countUp);
+  document.documentElement.style.setProperty('--hud', s.pal.fg);
+  bar.style.width = ((cur + 1) / els.length * 100) + '%';
+  chipEl.textContent = s.chip;
+  posEl.textContent = `${cur + 1} / ${els.length}`;
+  history.replaceState(null, '', '#' + (cur + 1));
+}
+const next = () => show(cur + 1), prev = () => show(cur - 1);
+addEventListener('keydown', e => {
+  if (['ArrowRight','ArrowDown','PageDown',' ','Enter'].includes(e.key)) { e.preventDefault(); next(); }
+  else if (['ArrowLeft','ArrowUp','PageUp','Backspace'].includes(e.key)) { e.preventDefault(); prev(); }
+  else if (e.key === 'Home') show(0);
+  else if (e.key === 'End') show(els.length - 1);
+  else if (e.key.toLowerCase() === 'f') {
+    document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen?.().catch(() => {});
+  }
+});
+deck.addEventListener('click', e => (e.clientX < innerWidth * 0.3 ? prev : next)());
+let tx = null;
+deck.addEventListener('touchstart', e => { tx = e.touches[0].clientX; }, {passive: true});
+deck.addEventListener('touchend', e => {
+  if (tx == null) return; const dx = e.changedTouches[0].clientX - tx; tx = null;
+  if (Math.abs(dx) > 50) { (dx < 0 ? next : prev)(); }
+}, {passive: true});
+let idle;
+addEventListener('mousemove', () => { document.body.classList.remove('idle'); clearTimeout(idle); idle = setTimeout(() => document.body.classList.add('idle'), 2500); });
+addEventListener('resize', () => fit(els[cur]));
+show((parseInt(location.hash.slice(1), 10) || 1) - 1);
+</script>
+</body>
+</html>
