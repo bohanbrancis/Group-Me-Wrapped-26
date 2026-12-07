@@ -262,6 +262,7 @@ def analyze(info, messages, label, year, tz, opts):
                     u = str(u)
                     if u != uid and u in names and u not in excluded_ids:
                         mentioned[u] += 1
+                        m.setdefault("_mentions", set()).add(u)
                 try:  # blank out "@Name" so names don't take over the word stats
                     for s, ln in sorted(a.get("loci") or [], reverse=True):
                         clean = clean[:s] + " " * ln + clean[s + ln:]
@@ -277,6 +278,7 @@ def analyze(info, messages, label, year, tz, opts):
             all_words.update(toks)
             emoji.update(EMOJI_RE.findall(text))
         candidates.append((len(others), -m["created_at"], uid, text, image, dt))
+        m.update(_others=len(others), _likers=others, _self=uid in likers, _dt=dt, _image=image)
 
     # silences and revivals
     longest = (0, None)
@@ -284,6 +286,7 @@ def analyze(info, messages, label, year, tz, opts):
         gap = msgs[i]["created_at"] - msgs[i - 1]["created_at"]
         if gap >= REVIVE_GAP_HOURS * 3600:
             P[msgs[i]["_uid"]]["revives"] += 1
+            msgs[i]["_revive"] = True
         if gap > longest[0]:
             longest = (gap, i)
 
@@ -342,6 +345,70 @@ def analyze(info, messages, label, year, tz, opts):
     A["novelist"] = {"name": name(u), "avg": round(P[u]["words"] / P[u]["text_msgs"], 1)} if u else None
     u = min(talkers, key=lambda u: P[u]["chars"] / P[u]["text_msgs"]) if talkers else None
     A["caveman"] = {"name": name(u), "avg": round(P[u]["chars"] / P[u]["text_msgs"], 1)} if u else None
+
+    # ---- the actual messages behind each award
+    def has(m):
+        return bool((m.get("text") or "").strip() or m.get("_image"))
+
+    def ex(m, context, show_author=False):
+        if not m:
+            return None
+        return {"context": context, "author": name(m["_uid"]), "show_author": show_author,
+                "text": None if opts.hide_text else trim(m.get("text") or "", 220),
+                "image": None if opts.hide_text else m.get("_image"),
+                "likes": m["_others"], "date": short_date(m["_dt"]), "hidden": opts.hide_text}
+
+    by_user = defaultdict(list)
+    for m in msgs:
+        if has(m):
+            by_user[m["_uid"]].append(m)
+    texty = lambda u: [m for m in by_user[u] if (m.get("text") or "").strip()]
+    best_of = lambda ms, key: max(ms, key=key) if ms else None
+    most_liked = lambda u: best_of(by_user[u], lambda m: (m["_others"], m["created_at"]))
+    uid_of = {}
+    for u in list(active) + list(given):
+        uid_of.setdefault(name(u), u)
+
+    def night_ex(u):
+        m = best_of([m for m in texty(u) if 1 <= m["_dt"].hour < 5], lambda m: (m["_dt"].hour, m["_dt"].minute))
+        return ex(m, f"Sent at {clock(m['_dt'])}") if m else None
+
+    def simp_ex(u):  # something only he liked
+        m = best_of([m for m in msgs if m["_likers"] == {u} and (m.get("text") or "").strip()],
+                    lambda m: len(m["text"]))
+        return ex(m, "He was the only one who liked this", show_author=True)
+
+    def wanted_ex(u):
+        m = best_of([m for m in msgs if u in m.get("_mentions", ()) and has(m)], lambda m: (m["_others"], m["created_at"]))
+        return ex(m, "Exhibit A", show_author=True)
+
+    finders = {
+        "yapper": lambda u: ex(most_liked(u), "His greatest hit"),
+        "ratio": lambda u: ex(most_liked(u), "Exhibit A"),
+        "void": lambda u: ex(best_of([m for m in texty(u) if not m["_others"]], lambda m: len(m["text"])), "Nobody liked this"),
+        "ghost": lambda u: ex(most_liked(u), "One of his rare words"),
+        "self": lambda u: ex(best_of([m for m in by_user[u] if m["_self"]], lambda m: (-m["_others"], m["created_at"])),
+                             "He liked this himself"),
+        "night": night_ex,
+        "simp": simp_ex,
+        "meme": lambda u: ex(best_of([m for m in by_user[u] if m["_image"]], lambda m: (m["_others"], m["created_at"])), "His finest work"),
+        "wanted": wanted_ex,
+        "necro": lambda u: ex(best_of([m for m in by_user[u] if m.get("_revive")], lambda m: (m["_others"], m["created_at"])),
+                              "How he raised the chat from the dead"),
+        "novelist": lambda u: ex(best_of(texty(u), lambda m: len(m["text"])), "An excerpt"),
+        "caveman": lambda u: ex(best_of(texty(u), lambda m: (-len(m["text"].strip()), m["_others"])), "Peak eloquence"),
+    }
+    for key, find in finders.items():
+        a = A.get(key)
+        if a and a.get("name") in uid_of:
+            e = find(uid_of[a["name"]])
+            if e:
+                a["example"] = e
+    if A.get("ride"):
+        (fan, idol), _ = pairs.most_common(1)[0]
+        m = best_of([m for m in by_user[idol] if fan in m["_likers"]], lambda m: (-m["_others"], m["created_at"]))
+        if m:
+            A["ride"]["example"] = ex(m, f"{name(fan)} liked this", show_author=True)
 
     # busiest day
     bday, bcount = days.most_common(1)[0]

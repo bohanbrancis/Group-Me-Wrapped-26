@@ -35,7 +35,7 @@ body.idle,body.idle *{cursor:none}
 .name.mid{font-size:min(10.5vw,17vh)}
 .name.sm{font-size:min(7vw,11vh)}
 .has-sticker .name{max-width:calc(100% - min(30vmin,320px))}
-.roast{font-family:var(--voice);font-size:clamp(1.05rem,2.35vw,2rem);line-height:1.35;max-width:44ch}
+.roast{font-family:var(--voice);font-size:clamp(1.3rem,3.3vw,3rem);line-height:1.25;max-width:32ch}
 .quote{font-family:var(--voice);font-size:clamp(.95rem,1.8vw,1.5rem);line-height:1.35;max-width:52ch;margin-top:1.1em;opacity:.85}
 .quote q{font-style:italic}
 .outline{color:transparent;-webkit-text-stroke:max(2px,.022em) var(--fg)}
@@ -101,6 +101,13 @@ body.idle,body.idle *{cursor:none}
 .bubble img:first-child{margin-top:0}
 .bubble.redact{font-family:var(--voice);font-style:italic;font-weight:400}
 
+/* ---------- receipts under an award ---------- */
+.ex{margin-top:2.4vh}
+.ex-c{font-family:var(--voice);font-style:italic;font-size:clamp(.9rem,1.6vw,1.4rem);opacity:.85}
+.ex .bubble{margin-top:.8vh;max-width:min(60vw,900px)}
+.ex .bubble img{max-height:24vh}
+.ex-l{font-family:var(--voice);font-style:italic;font-size:clamp(.85rem,1.4vw,1.2rem);margin-top:.6vh;opacity:.85}
+
 /* ---------- flatline ---------- */
 .ecg{display:block;width:100%;height:auto;max-height:16vh;margin:2vh 0}
 .ecg path{fill:none;stroke:var(--ac);stroke-width:3;stroke-linejoin:round;stroke-dasharray:100;stroke-dashoffset:100}
@@ -145,6 +152,14 @@ body.idle,body.idle *{cursor:none}
 
 <script>
 const D = /*__WRAPPED_DATA__*/null;
+if (!D) {
+  document.body.innerHTML = `<div style="position:fixed;inset:0;display:grid;place-items:center;background:#FFE600;color:#000;font-family:Georgia,serif;padding:8vw;text-align:left">
+    <div style="max-width:40ch;font-size:clamp(1.1rem,2.4vw,1.8rem);line-height:1.4">
+      <p style="font-family:Impact,sans-serif;font-size:2.4em;line-height:1;margin-bottom:.4em">This is just the template.</p>
+      <p>It has no chat data in it. Run <code>groupme_wrapped.py</code> and open the <b>wrapped.html</b> file it creates in this same folder.</p>
+    </div></div>`;
+  throw new Error('No data: open wrapped.html instead of the template.');
+}
 
 /* =====================================================================
    THE WRITERS' ROOM. Every joke lives here. Edit freely.
@@ -152,67 +167,67 @@ const D = /*__WRAPPED_DATA__*/null;
    ===================================================================== */
 const pick = a => a[Math.floor(Math.random() * a.length)];
 const COPY = {
-  coverSub: `Starring the brothers who should have been studying.`,
-  disclaimer: `The following contains content that would make risk management, your mother, and God himself weep. Advisors, alumni, and anyone’s girlfriend: this is your exit.`,
+  coverSub: `Rated R for repeated sexual failure.`,
+  disclaimer: `Contains language that would get this chapter suspended. Advisors, leave now. Pledges, it’s too late for you.`,
   intro: c => pick([
-    `${n(c.total)} messages. ${c.per_day} a day. Not one of you has a job.`,
-    `${n(c.total)} messages. Collectively, the most work this chapter did all year.`]),
-  hours: h => h >= 22 || h < 4 ? `Nothing good has ever been typed at this hour, and you typed all of it.`
-    : h < 12 ? `Morning people. Disgusting. Who raised you.`
-    : h < 17 ? `Prime class hours. Your parents are paying for this.`
-    : `Pregame hours. Shocking absolutely no one.`,
-  busiest: b => `${esc(b.top_name)} alone sent ${n(b.top_count)} of them. Nobody remembers why. Everybody remembers why.`,
-  leaderboard: `The five loudest men alive, ranked by sheer volume.`,
+    `${n(c.total)} messages. Zero bitches.`,
+    `${n(c.total)} messages. Imagine putting this energy into getting laid.`,
+    `${n(c.total)} messages. Not one of them got anybody pregnant, sadly.`]),
+  hours: h => h >= 22 || h < 4 ? `Peak hours of loneliness.` : `Y’all should be in class.`,
+  busiest: b => `${esc(b.top_name)} sent ${n(b.top_count)} of them. Seek help.`,
+  leaderboard: `The five loudest men alive.`,
   yapper: a => pick([
-    `${n(a.msgs)} messages, about ${a.per_day} a day. Somebody take this man’s phone and give it back in May.`,
-    `${n(a.msgs)} messages. Has this man ever attended a class? Has he ever experienced silence?`]),
-  ratio: a => `${a.ratio} likes per message. Doesn’t say much, but when he does the chat goes feral. The rest of you are writing filler.`,
-  void: a => `${a.pct}% of his messages got zero likes. ${n(a.zero)} messages screamed into the abyss, and the abyss left him on read.`,
-  simp: a => `Handed out ${n(a.given)} likes. Easily the most action this man got all year.`,
-  ghost: a => `${n(a.msgs)} messages all year. ${n(a.given)} likes. Reads everything, says nothing. Either a fed or a serial killer, and the jury’s still out.`,
-  self: a => `Liked his own messages ${n(a.count)} times. The GroupMe equivalent of jerking off in the mirror. While making eye contact.`,
-  night: a => `${n(a.count)} messages sent between 1 and 5am. Nothing good happens after 2am, and this man live-tweeted all of it.`,
-  meme: a => `${n(a.count)} images and GIFs. Hasn’t had an original thought since orientation.`,
-  wanted: a => `Got @’d ${n(a.count)} times. Either the most beloved man in the chapter, or he owes everyone money.`,
-  ride: a => `${esc(a.fan)} liked ${esc(a.idol)}’s messages ${n(a.count)} times. That’s not brotherhood, that’s a situationship. Not in the chapter room, please.`,
-  necro: a => pick([
-    `Brought a dead chat back to life ${n(a.count)} times. Somebody check his basement.`,
-    `Revived the chat from the dead ${n(a.count)} times. Nobody asked. Nobody has ever asked.`]),
-  dead: d => `${d.days} days of silence. No one came to the funeral. No one sent flowers.`,
-  novelist: a => `${a.avg} words per message. It’s a group chat, not a manifesto. Is it a manifesto? Should we be worried?`,
-  caveman: a => `${a.avg} characters per message. Communicates exclusively in grunts, “lmao,” and “W.”`,
-  words: `The words this chapter stands for, apparently. The founders would be so proud.`,
-  signature: `The word each of you cannot stop saying.`,
-  mia: m => `${n(m.count)} members sent zero messages and liked zero messages all year. Has anyone seen them since rush? Somebody do a welfare check.`,
-  redacted: `[Redacted for legal reasons. Ask him in person.]`,
-  showdown: (w, l) => w ? `${esc(w)} is the more unhinged chat. ${esc(l)}, step it up or get absorbed.` : `Dead even. Like everyone’s GPA.`,
-  outro: `Same time next year, assuming risk management never sees this.`,
-  outroSmall: `Delete this file before anyone’s parents find it.`,
+    `Nobody has ever wanted to hear from anyone this little.`,
+    `Types this much and still finishes in 30 seconds.`]),
+  ratio: a => `Rarely speaks. Every text is a money shot.`,
+  void: a => `Gets the same response here as he does on Tinder.`,
+  simp: a => `Busiest his thumb’s been since he found incognito mode.`,
+  ghost: a => `Watches everything, never participates. Same as his sex life.`,
+  self: a => `Jerking off with extra steps.`,
+  night: a => `Nothing says “I’m getting laid tonight” like the GroupMe at 4am.`,
+  meme: a => `We get it. Big camera roll, no girlfriend.`,
+  wanted: a => `More people want him in the chat than in bed.`,
+  ride: a => `Just fuck already.`,
+  necro: a => `The only thing he’s ever gotten up.`,
+  dead: d => `Dead for ${d.days} days. Like your sex life, nobody noticed.`,
+  novelist: a => `Longest thing he’s ever pulled out.`,
+  caveman: a => `Lasts about that long in bed too.`,
+  words: `What this chapter stands for, apparently.`,
+  signature: `The word each of you can’t stop saying.`,
+  mia: m => `Haven’t been seen since rush. Somebody check the basement.`,
+  redacted: `[Redacted. Ask him in person.]`,
+  showdown: (w, l) => w ? `${esc(w)} wins. ${esc(l)}, you’re a disgrace to the letters.` : `Dead even. Like everyone’s GPA.`,
+  outro: `See you next year, assuming risk management doesn’t.`,
+  outroSmall: `Delete this before nationals finds it.`,
 };
 const LEDES = {
   yapper: `The Yapper award goes to…`,
-  ratio: `Ratio King, best likes per message in the chat…`,
-  void: `The Screaming Into the Void award goes to…`,
-  simp: `Biggest Simp, for most likes handed out…`,
-  ghost: `The Fed award, for elite-level lurking…`,
-  self: `Hall of Shame. Most self-likes…`,
-  night: `The 3am Demon award goes to…`,
-  meme: `Meme Lord, most images and GIFs…`,
-  wanted: `Most Wanted, the most @’d man in the chat…`,
-  ride: `Get a Room, for the most devoted fan in the chat…`,
-  necro: `The Necromancer, for reviving a dead chat…`,
-  novelist: `The Novelist, longest messages…`,
-  caveman: `The Caveman, shortest messages…`,
+  ratio: `Ratio King…`,
+  void: `Screaming Into the Void…`,
+  simp: `Biggest Simp…`,
+  ghost: `The Lurker…`,
+  self: `Hall of Shame: most self-likes…`,
+  night: `The 3am Demon…`,
+  meme: `Meme Lord…`,
+  wanted: `Most Wanted…`,
+  ride: `Get a Room…`,
+  necro: `The Necromancer…`,
+  novelist: `The Novelist…`,
+  caveman: `The Caveman…`,
 };
-const UNITS = {yapper:'messages', ratio:'likes per message', void:'percent got zero likes', simp:'likes given', ghost:'likes, few words',
-  self:'self-likes', night:'msgs, 1–5am', meme:'images & GIFs', wanted:'@’s', ride:'likes', necro:'revivals',
+const UNITS = {yapper:'messages', ratio:'likes per message', void:'percent got zero likes', simp:'likes given', ghost:'likes, barely talks',
+  self:'self-likes', night:'msgs, 1–5am', meme:'images & GIFs', wanted:'@’s', ride:'likes', necro:'chat revivals',
   novelist:'words per message', caveman:'characters per message'};
 const VALUE = {yapper:a=>a.msgs, ratio:a=>a.ratio, void:a=>a.pct, simp:a=>a.given, ghost:a=>a.given, self:a=>a.count,
   night:a=>a.count, meme:a=>a.count, wanted:a=>a.count, ride:a=>a.count, necro:a=>a.count, novelist:a=>a.avg, caveman:a=>a.avg};
-const RECAP = {yapper:'The Yapper', ratio:'Ratio King', void:'Into the Void', simp:'Biggest Simp', ghost:'The Fed', self:'Self-Liker',
+const RECAP = {yapper:'The Yapper', ratio:'Ratio King', void:'Into the Void', simp:'Biggest Simp', ghost:'The Lurker', self:'Self-Liker',
   night:'3am Demon', meme:'Meme Lord', wanted:'Most Wanted', ride:'Get a Room', necro:'Necromancer', novelist:'The Novelist', caveman:'The Caveman'};
-// Slide order for each chat. Delete or reorder names here to cut the show down.
-const AWARD_ORDER = ['yapper','ratio','void','simp','ghost','self','night','meme','wanted','ride','necro','novelist','caveman'];
+
+/* SHOW LENGTH. Awards shown per chat, in order. All available:
+   yapper ratio void simp ghost self night meme wanted ride necro novelist caveman */
+const AWARD_ORDER = ['yapper','simp','ghost','self','void','night','ride'];
+/* Extra slides per chat. Flip any to true to bring it back. */
+const SHOW = {hours:false, busiest:false, leaderboard:false, words:false, signature:false, mia:false, dead:false, recap:false, topMessages:1};
 
 /* ===================================================================== */
 
@@ -246,6 +261,14 @@ function add(html, {pal, chip = '', sticker = false} = {}) {
 const sticker = (v, unit) => v == null ? '' :
   `<div class="sticker a3">${STAR}<div><span class="sv count" data-to="${v}" data-dec="${decs(v)}">${fmtNum(v, decs(v))}</span><span class="sl">${unit}</span></div></div>`;
 
+function receipt(e) {
+  if (!e) return '';
+  const len = (e.text || '').length;
+  const body = e.hidden ? `<div class="bubble redact s">${COPY.redacted}</div>`
+    : `<div class="bubble ${len && len < 60 ? 'm' : 's'}">${e.text ? esc(e.text) : ''}${e.image ? `<img src="${esc(e.image)}" alt="" onerror="this.remove()">` : ''}${!e.text && !e.image ? '<i>[attachment]</i>' : ''}</div>`;
+  return `<div class="ex a5"><p class="ex-c">${esc(e.context)}${e.show_author ? ` (from ${esc(e.author)})` : ''}, ${esc(e.date)}</p>${body}
+    <p class="ex-l">${e.likes ? `♥ ${n(e.likes)} like${e.likes === 1 ? '' : 's'}` : 'Zero likes'}</p></div>`;
+}
 function posterSlide({lede, name, size = '', value, unit, roast, extra = '', chip, pal}) {
   add(`<div class="dots"></div><div class="inner">
       ${sticker(value, unit)}
@@ -269,7 +292,7 @@ chats.forEach((c, ci) => {
     value: c.total, unit: 'messages', roast: COPY.intro(c), chip});
 
   const max = Math.max(...c.hours);
-  add(`<div class="dots"></div><div class="inner">
+  if (SHOW.hours) add(`<div class="dots"></div><div class="inner">
       <p class="lede a1">The chat is most alive at…</p>
       <h2 class="name mid a2">${c.peak_label}</h2>
       <p class="roast a4">${COPY.hours(c.peak_hour)}</p>
@@ -277,11 +300,11 @@ chats.forEach((c, ci) => {
       <div class="ticks"><span>midnight</span><span>6am</span><span>noon</span><span>6pm</span><span>11pm</span></div>
     </div>`, {chip});
 
-  posterSlide({lede: `The day the chat lost its mind…`, name: esc(c.busiest.date), size: 'mid',
+  if (SHOW.busiest) posterSlide({lede: `The day the chat lost its mind…`, name: esc(c.busiest.date), size: 'mid',
     value: c.busiest.count, unit: 'messages in one day', roast: COPY.busiest(c.busiest), chip});
 
   const top = c.leaderboard[0]?.msgs || 1, L = c.leaderboard.length;
-  add(`<div class="dots"></div><div class="inner">
+  if (SHOW.leaderboard) add(`<div class="dots"></div><div class="inner">
       <p class="lede a1">${COPY.leaderboard}</p>
       <ol class="lb">${c.leaderboard.map((r, i) => {
         const d = (0.6 + (L - 1 - i) * 0.45).toFixed(2) + 's';
@@ -294,15 +317,13 @@ chats.forEach((c, ci) => {
     const a = A[key];
     if (!a) return;
     const who = key === 'ride' ? `${esc(a.fan)} <span class="outline">♥</span> ${esc(a.idol)}` : esc(a.name);
-    let extra = '';
-    if (key === 'night' && a.latest) {
-      extra = `<p class="quote a5">Latest offense: ${a.latest.time} on ${a.latest.date}${a.latest.text ? `, <q>${esc(a.latest.text)}</q>` : ''}</p>`;
-    }
-    posterSlide({lede: LEDES[key], name: who, size: key === 'ride' ? 'mid' : '', value: VALUE[key](a), unit: UNITS[key],
-      roast: COPY[key](a), extra, chip});
+    const e = a.example;
+    const size = e && e.image ? 'sm' : (e || key === 'ride') ? 'mid' : '';
+    posterSlide({lede: LEDES[key], name: who, size, value: VALUE[key](a), unit: UNITS[key], extra: receipt(e),
+      roast: COPY[key](a), chip});
   });
 
-  if (c.dead) {
+  if (SHOW.dead && c.dead) {
     add(`<div class="inner">
         <p class="lede a1">Time of death…</p>
         <h2 class="name mid a2">${esc(c.dead.start)}</h2>
@@ -313,7 +334,7 @@ chats.forEach((c, ci) => {
       </div>`, {chip, pal: MOURNING});
   }
 
-  if (c.top_words.length) {
+  if (SHOW.words && c.top_words.length) {
     const tw = c.top_words, mx = tw[0].count;
     add(`<div class="dots"></div><div class="inner">
         <p class="lede a1">Words of the year</p>
@@ -322,20 +343,21 @@ chats.forEach((c, ci) => {
       </div>`, {chip});
   }
 
-  if (c.signature.length) {
+  if (SHOW.signature && c.signature.length) {
     add(`<div class="dots"></div><div class="inner">
         <p class="lede a1">${COPY.signature}</p>
         <ul class="card a2">${c.signature.map(s => `<li><span class="v">${esc(s.name)}</span><span class="lead"></span><span class="k">“${esc(s.word)}”</span></li>`).join('')}</ul>
       </div>`, {chip});
   }
 
-  if (c.mia) {
+  if (SHOW.mia && c.mia) {
     posterSlide({lede: `Missing in action…`, name: `${c.mia.count} ghost${c.mia.count === 1 ? '' : 's'}`, size: 'mid',
       roast: COPY.mia(c.mia), extra: `<p class="quote a5">Last seen: ${c.mia.names.map(esc).join(', ')}${c.mia.count > c.mia.names.length ? ', and others' : ''}.</p>`, chip});
   }
 
-  [...c.top_messages].reverse().forEach((m, ri) => {
-    const rank = c.top_messages.length - ri;
+  const tops = c.top_messages.slice(0, SHOW.topMessages);
+  [...tops].reverse().forEach((m, ri) => {
+    const rank = tops.length - ri;
     const len = (m.text || '').length;
     const size = m.image && !len ? 'm' : len < 70 ? 'l' : len < 170 ? 'm' : 's';
     const body = m.hidden ? `<div class="bubble redact m">${COPY.redacted}</div>`
@@ -349,7 +371,7 @@ chats.forEach((c, ci) => {
 
   const rows = AWARD_ORDER.filter(k => A[k]).map(k =>
     `<li><span class="k">${RECAP[k]}</span><span class="lead"></span><span class="v">${k === 'ride' ? `${esc(A[k].fan)} & ${esc(A[k].idol)}` : esc(A[k].name)}</span></li>`).join('');
-  add(`<div class="dots"></div><div class="inner">
+  if (SHOW.recap) add(`<div class="dots"></div><div class="inner">
       <p class="lede a1">The ${esc(c.label)} awards, for the record</p>
       <ul class="card a2">${rows}</ul>
     </div>`, {chip});
